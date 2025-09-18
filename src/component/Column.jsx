@@ -1,12 +1,12 @@
 import React, { useContext, useState } from "react";
 import { TaskContext } from "./TaskReducer";
 import AddButton from "./AddButton";
-import Task from "./Task";
-
+import TaskModal from "./TaskModal";
+import { Link } from "react-router-dom";
 
 const Column = ({ title, status, onAdd }) => {
   const { state, dispatch } = useContext(TaskContext);
-  const [selectedTaskId, setSelectedTaskId] = useState(null);
+  const [selectedTask, setSelectedTask] = useState(null); // モーダル用
 
   // カラムごとにフィルタリング
   const filtered = state.filter((t) => t.status === status);
@@ -25,8 +25,18 @@ const Column = ({ title, status, onAdd }) => {
   };
 
   // ドロップ可能にする
-  const handleDragOver = (e) => {
-    e.preventDefault();
+  const handleDragOver = (e) => e.preventDefault();
+
+  // カードを左右に移動
+  const handleMove = (task, direction) => {
+    const order = ["todo", "progress", "done"];
+    const currentIndex = order.indexOf(task.status);
+    let newIndex = currentIndex;
+    if (direction === "left" && currentIndex > 0) newIndex--;
+    if (direction === "right" && currentIndex < order.length - 1) newIndex++;
+    if (newIndex !== currentIndex) {
+      dispatch({ type: "Update", payload: { ...task, status: order[newIndex] } });
+    }
   };
 
   return (
@@ -35,48 +45,61 @@ const Column = ({ title, status, onAdd }) => {
       onDrop={handleDrop}
       onDragOver={handleDragOver}
     >
-      <h2 className="text-lg font-bold mb-4 text-gray-700">{title}</h2>
+      {/* カラムタイトルをクリックすると単一カラムページに遷移 */}
+      <h2 className="text-lg font-bold mb-4 text-gray-700">
+        <Link to={`/column/${status}`} className="hover:underline">
+          {title}
+        </Link>
+      </h2>
 
+      {/* タスク一覧 */}
       <div className="flex flex-col gap-2 flex-1 overflow-y-auto">
         {filtered.map((task) => (
           <div
             key={task.id}
             className="bg-white rounded-lg shadow-sm transition"
             draggable
-            onDragStart={(e) => {
-              console.log("drag start:", task.id);
-              e.dataTransfer.setData("taskId", task.id);
-            }}
+            onDragStart={(e) => e.dataTransfer.setData("taskId", task.id)}
           >
             <button
               className="w-full text-left p-3 font-medium text-gray-800 hover:bg-gray-200 rounded-t-lg"
-              onClick={() =>
-                setSelectedTaskId(selectedTaskId === task.id ? null : task.id)
-              }
+              onClick={() => setSelectedTask(task)}
             >
               {task.name} {task.date}
             </button>
 
-            {selectedTaskId === task.id && (
-              <Task
-                task={task}
-                onDelete={(id) =>
-                  dispatch({ type: "Delete", payload: { id } })
-                }
-              />
-            )}
+            {/* 左右移動ボタン */}
+            <div className="flex justify-between p-2">
+              <button
+                className="bg-gray-300 text-black px-2 py-1 rounded"
+                onClick={() => handleMove(task, "left")}
+              >
+                ←
+              </button>
+              <button
+                className="bg-gray-300 text-black px-2 py-1 rounded"
+                onClick={() => handleMove(task, "right")}
+              >
+                →
+              </button>
+            </div>
           </div>
         ))}
       </div>
 
+      {/* TODO カラムのみ追加ボタン */}
       {title === "TODO" && (
         <div className="mt-4">
           <AddButton onClick={onAdd} />
         </div>
+      )}
+
+      {/* モーダル表示 */}
+      {selectedTask && (
+        <TaskModal task={selectedTask} close={() => setSelectedTask(null)} />
       )}
     </div>
   );
 };
 
 export default Column;
-
